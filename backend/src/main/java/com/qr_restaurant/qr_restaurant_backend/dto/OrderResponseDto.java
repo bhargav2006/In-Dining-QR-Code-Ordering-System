@@ -19,6 +19,7 @@ public class OrderResponseDto {
     private String orderNumber;
     private Integer tableNumber;
     private OrderStatus status;
+    private String preparationStatus;
     private BigDecimal totalAmount;
     private BigDecimal taxAmount;
     private String notes;

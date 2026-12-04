@@ -1,5 +1,7 @@
 package com.qr_restaurant.qr_restaurant_backend.model;
 
+import com.qr_restaurant.qr_restaurant_backend.model.enums.OrderItemStatus;
+
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -8,6 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "order_items")
@@ -43,4 +46,18 @@ public class OrderItem {
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal itemTotal;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "preparation_status", length = 32)
+    private OrderItemStatus preparationStatus;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_kitchen_staff_id")
+    private User assignedKitchenStaff;
+
+    private LocalDateTime cookingStartedAt;
+
+    private LocalDateTime readyAt;
+
+    // private LocalDateTime servedAt;
 }

@@ -139,12 +139,8 @@ public class ManagerService {
     @Transactional
     public Dish updateDish(Long id, DishRequestDto dto) {
         Restaurant restaurant = getAuthenticatedRestaurant();
-        Dish dish = dishRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Dish ID " + id + " not found"));
-
-        if (dish.getRestaurant() == null || !dish.getRestaurant().getId().equals(restaurant.getId())) {
-            throw new BadRequestException("Dish ID " + id + " does not belong to your restaurant");
-        }
+        Dish dish = dishRepository.findDishForAvailabilityUpdate(id, restaurant.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Dish ID " + id + " not found for your restaurant"));
 
         Category category = categoryRepository.findById(dto.getCategoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Category ID " + dto.getCategoryId() + " not found"));
@@ -168,12 +164,8 @@ public class ManagerService {
     @Transactional
     public Dish toggleDishAvailability(Long id) {
         Restaurant restaurant = getAuthenticatedRestaurant();
-        Dish dish = dishRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Dish ID " + id + " not found"));
-
-        if (dish.getRestaurant() == null || !dish.getRestaurant().getId().equals(restaurant.getId())) {
-            throw new BadRequestException("Dish ID " + id + " does not belong to your restaurant");
-        }
+        Dish dish = dishRepository.findDishForAvailabilityUpdate(id, restaurant.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Dish ID " + id + " not found for your restaurant"));
 
         dish.setIsAvailable(!dish.getIsAvailable());
         return dishRepository.save(dish);

@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.security.Principal;
 
 /**
  * Verified security principal stored in the Spring SecurityContextHolder.
@@ -16,10 +17,15 @@ import java.io.Serializable;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class StaffPrincipal implements Serializable {
+public class StaffPrincipal implements Serializable, Principal {
 
     private Long userId;
     private String username;
     private UserRole role;
     private Long restaurantId;
+
+    @Override
+    public String getName() {
+        return username;
+    }
 }

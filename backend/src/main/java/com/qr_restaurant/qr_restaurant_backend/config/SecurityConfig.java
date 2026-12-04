@@ -24,7 +24,8 @@ import java.util.Arrays;
 
 /**
  * Spring Security configuration establishing stateless JWT authentication,
- * role-based authorization for staff portals, and open access for customer table sessions.
+ * role-based authorization for staff portals, and open access for customer
+ * table sessions.
  */
 @Configuration
 @EnableWebSecurity
@@ -45,7 +46,8 @@ public class SecurityConfig {
     @Bean
     public org.springframework.security.core.userdetails.UserDetailsService userDetailsService() {
         return username -> {
-            throw new org.springframework.security.core.userdetails.UsernameNotFoundException("Stateless JWT authentication is used. Direct username authentication is disabled.");
+            throw new org.springframework.security.core.userdetails.UsernameNotFoundException(
+                    "Stateless JWT authentication is used. Direct username authentication is disabled.");
         };
     }
 
@@ -59,14 +61,15 @@ public class SecurityConfig {
                         .authenticationEntryPoint((request, response, authException) -> {
                             response.setContentType("application/json");
                             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                            response.getWriter().write("{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Authentication token is missing, invalid or expired.\"}");
+                            response.getWriter().write(
+                                    "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Authentication token is missing, invalid or expired.\"}");
                         })
                         .accessDeniedHandler((request, response, accessDeniedException) -> {
                             response.setContentType("application/json");
                             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                            response.getWriter().write("{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Access denied. Your role is not permitted to perform this action.\"}");
-                        })
-                )
+                            response.getWriter().write(
+                                    "{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Access denied. Your role is not permitted to perform this action.\"}");
+                        }))
                 .authorizeHttpRequests(auth -> auth
                         // Allow all CORS pre-flight requests
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -77,15 +80,17 @@ public class SecurityConfig {
                                 "/api/health",
                                 "/api/auth/**",
                                 "/api/customer/**",
-                                "/error"
-                        ).permitAll()
+                                "/error")
+                        .permitAll()
                         // Role-Based Access Control for staff portals
                         .requestMatchers("/api/manager/**").hasRole("ADMIN")
+                        .requestMatchers("/api/kitchen/availability-requests/**").hasRole("KITCHEN")
                         .requestMatchers("/api/kitchen/**").hasAnyRole("KITCHEN", "ADMIN")
                         .requestMatchers("/api/waiter/**").hasAnyRole("WAITER", "ADMIN")
+                        .requestMatchers("/api/admin/availability-requests/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/staff/**").hasRole("ADMIN")
                         // Any other request requires valid authentication
-                        .anyRequest().authenticated()
-                )
+                        .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -101,7 +106,8 @@ public class SecurityConfig {
 
         config.setAllowedOriginPatterns(Arrays.asList(origins));
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin"));
+        config.setAllowedHeaders(
+                Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 

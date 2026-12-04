@@ -8,13 +8,17 @@ import com.qr_restaurant.qr_restaurant_backend.model.*;
 import com.qr_restaurant.qr_restaurant_backend.model.enums.*;
 import com.qr_restaurant.qr_restaurant_backend.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -194,14 +198,35 @@ public class CustomerService {
                 .build();
 
         BigDecimal subtotal = BigDecimal.ZERO;
+        Long restaurantId = session.getRestaurant().getId();
+
+        // Acquire dish locks in consistent ID order to prevent deadlocks
+        Map<Long, Dish> lockedDishes = new HashMap<>();
+        List<Long> sortedDishIds = request.getItems().stream()
+                .map(CartItemDto::getDishId)
+                .distinct()
+                .sorted()
+                .toList();
+
+        for (Long dishId : sortedDishIds) {
+            Dish lockedDish = dishRepository.findDishForAvailabilityUpdate(dishId, restaurantId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Dish not found"
+                    ));
+
+            if (!Boolean.TRUE.equals(lockedDish.getIsAvailable())) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        lockedDish.getName() + " is currently unavailable"
+                );
+            }
+
+            lockedDishes.put(dishId, lockedDish);
+        }
 
         for (CartItemDto itemDto : request.getItems()) {
-            Dish dish = dishRepository.findById(itemDto.getDishId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Dish ID " + itemDto.getDishId() + " not found"));
-
-            if (!dish.getIsAvailable()) {
-                throw new BadRequestException("Dish '" + dish.getName() + "' is currently unavailable");
-            }
+            Dish dish = lockedDishes.get(itemDto.getDishId());
 
             BigDecimal itemTotal = dish.getPrice().multiply(BigDecimal.valueOf(itemDto.getQuantity()));
             subtotal = subtotal.add(itemTotal);
@@ -213,6 +238,7 @@ public class CustomerService {
                     .quantity(itemDto.getQuantity())
                     .specialInstructions(itemDto.getSpecialInstructions())
                     .itemTotal(itemTotal)
+                    .preparationStatus(OrderItemStatus.PLACED)
                     .build();
 
             order.addItem(item);
@@ -261,6 +287,7 @@ public class CustomerService {
                             .quantity(item.getQuantity())
                             .specialInstructions(item.getSpecialInstructions())
                             .itemTotal(item.getItemTotal())
+                            .preparationStatus(item.getPreparationStatus())
                             .build());
                 }
             }
@@ -393,6 +420,7 @@ public class CustomerService {
                         .quantity(item.getQuantity())
                         .specialInstructions(item.getSpecialInstructions())
                         .itemTotal(item.getItemTotal())
+                        .preparationStatus(item.getPreparationStatus())
                         .build())
                 .collect(Collectors.toList());
 
@@ -401,6 +429,7 @@ public class CustomerService {
                 .orderNumber(order.getOrderNumber())
                 .tableNumber(order.getTableNumber())
                 .status(order.getStatus())
+                .preparationStatus(calculatePreparationStatus(order))
                 .totalAmount(order.getTotalAmount())
                 .taxAmount(order.getTaxAmount())
                 .notes(order.getNotes())
@@ -408,6 +437,29 @@ public class CustomerService {
                 .createdAt(order.getCreatedAt())
                 .updatedAt(order.getUpdatedAt())
                 .build();
+    }
+
+    private String calculatePreparationStatus(Order order) {
+        List<OrderItem> items = order.getItems();
+        if (items == null || items.isEmpty()) {
+            return "NOT_TRACKED";
+        }
+        boolean hasUntrackedItems = items.stream()
+                .anyMatch(item -> item.getPreparationStatus() == null);
+        if (hasUntrackedItems) {
+            return "NOT_TRACKED";
+        }
+        boolean allReady = items.stream()
+                .allMatch(item -> item.getPreparationStatus() == OrderItemStatus.READY_FOR_DELIVERY);
+        if (allReady) {
+            return "READY_FOR_DELIVERY";
+        }
+        boolean allPlaced = items.stream()
+                .allMatch(item -> item.getPreparationStatus() == OrderItemStatus.PLACED);
+        if (allPlaced) {
+            return "PLACED";
+        }
+        return "IN_PROGRESS";
     }
 
     @Transactional

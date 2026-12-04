@@ -1,5 +1,6 @@
 package com.qr_restaurant.qr_restaurant_backend.dto;
 
+import com.qr_restaurant.qr_restaurant_backend.model.enums.OrderItemStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,4 +20,5 @@ public class OrderItemResponseDto {
     private Integer quantity;
     private String specialInstructions;
     private BigDecimal itemTotal;
+    private OrderItemStatus preparationStatus;
 }
